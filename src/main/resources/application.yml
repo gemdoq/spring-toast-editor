@@ -1,0 +1,53 @@
+# ========================================
+# Spring Boot 애플리케이션 설정 파일
+# Toast UI Editor + Sanitizer 튜토리얼
+# ========================================
+
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: spring-toast-editor
+
+  # H2 인메모리 데이터베이스 설정
+  # 애플리케이션 종료 시 데이터가 사라짐 (개발/테스트용)
+  datasource:
+    url: jdbc:h2:mem:toasteditor
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+  # H2 콘솔 활성화 (http://localhost:8080/h2-console 에서 DB 확인 가능)
+  h2:
+    console:
+      enabled: ${H2_CONSOLE_ENABLED:true}
+      path: /h2-console
+
+  # JPA 설정
+  jpa:
+    hibernate:
+      ddl-auto: create  # 애플리케이션 시작 시 테이블 자동 생성
+    show-sql: true      # 실행되는 SQL 쿼리를 콘솔에 출력
+    properties:
+      hibernate:
+        format_sql: true  # SQL 쿼리 포맷팅 (가독성 향상)
+
+  # Thymeleaf 템플릿 엔진 설정
+  thymeleaf:
+    prefix: classpath:/templates/
+    suffix: .html
+    cache: false  # 개발 중에는 캐시 비활성화 (변경사항 즉시 반영)
+
+# Swagger (OpenAPI) 설정
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /api-docs
+
+# 로깅 레벨 설정
+logging:
+  level:
+    com.example.toasteditor: DEBUG
+    org.hibernate.SQL: DEBUG
