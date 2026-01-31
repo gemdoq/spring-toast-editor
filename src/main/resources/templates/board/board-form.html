@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${boardId} != null ? '게시글 수정' : '새 글 작성'">게시글 작성</title>
+
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Toast UI Editor CSS -->
+    <!-- Toast UI Editor: 네이버에서 만든 마크다운/위지윅 에디터 -->
+    <link rel="stylesheet" href="https://uicdn.toast.com/editor/latest/toastui-editor.min.css">
+
+    <!-- 커스텀 CSS (Bootstrap 충돌 해결 포함) -->
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body>
+    <!-- 네비게이션 -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" th:href="@{/boards}">📝 Toast Editor 튜토리얼</a>
+        </div>
+    </nav>
+
+    <!-- 메인 컨텐츠 -->
+    <main class="container mt-4">
+        <h2 class="page-title" th:text="${boardId} != null ? '게시글 수정' : '새 글 작성'">
+            게시글 작성
+        </h2>
+
+        <!-- 게시글 작성 폼 -->
+        <form id="boardForm">
+            <!-- 제목 입력 -->
+            <div class="mb-3">
+                <label for="title" class="form-label">제목</label>
+                <input type="text"
+                       class="form-control"
+                       id="title"
+                       name="title"
+                       placeholder="제목을 입력하세요"
+                       maxlength="100"
+                       required>
+            </div>
+
+            <!-- Toast UI Editor가 들어갈 영역 -->
+            <div class="mb-3">
+                <label class="form-label">내용</label>
+                <div class="editor-container">
+                    <!-- 이 div 안에 Toast UI Editor가 렌더링됨 -->
+                    <div id="editor"></div>
+                </div>
+            </div>
+
+            <!-- 에러 메시지 표시 영역 -->
+            <div id="errorMessage" class="error-message" style="display: none;"></div>
+
+            <!-- 버튼 그룹 -->
+            <div class="btn-group-custom mt-3">
+                <button type="submit" class="btn btn-primary">
+                    <span th:text="${boardId} != null ? '수정' : '등록'">등록</span>
+                </button>
+                <a th:href="@{/boards}" class="btn btn-secondary">취소</a>
+            </div>
+        </form>
+    </main>
+
+    <!-- ========================================
+         JavaScript 영역
+         ========================================
+         이 튜토리얼은 JavaScript 초보자를 위한 상세한 주석을 포함합니다.
+         각 코드 블록의 의미와 문법을 설명합니다.
+    -->
+
+    <!-- Toast UI Editor JavaScript -->
+    <script src="https://uicdn.toast.com/editor/latest/toastui-editor-all.min.js"></script>
+
+    <!-- Axios: HTTP 요청을 보내는 라이브러리 -->
+    <!-- fetch API보다 사용하기 쉽고, 자동 JSON 변환 등 편의 기능 제공 -->
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+
+    <script th:inline="javascript">
+        /* ========================================
+           JavaScript 변수 선언: const, let, var
+           ========================================
+
+           [var] - 과거 방식 (사용 비추천)
+           - 함수 스코프: 함수 내 어디서든 접근 가능
+           - 재선언 가능, 재할당 가능
+           - 호이스팅 시 undefined로 초기화
+           - 예: var name = "홍길동"; var name = "김철수"; // 가능
+
+           [let] - ES6+ 권장 방식
+           - 블록 스코프: {} 중괄호 내에서만 접근 가능
+           - 재선언 불가, 재할당 가능
+           - 값이 변경될 수 있는 변수에 사용
+           - 예: let count = 1; count = 2; // 가능
+
+           [const] - ES6+ 권장 방식 (가장 많이 사용)
+           - 블록 스코프: {} 중괄호 내에서만 접근 가능
+           - 재선언 불가, 재할당 불가
+           - 값이 변경되지 않는 상수에 사용
+           - 예: const PI = 3.14; PI = 3.15; // 에러!
+
+           ★ 권장: 기본적으로 const 사용, 값 변경 필요시만 let 사용
+        */
+
+        // ----------------------------------------
+        // 1. Thymeleaf에서 서버 데이터 받아오기
+        // ----------------------------------------
+
+        /*
+           [[${변수명}]]: Thymeleaf 인라인 표현식
+           - 서버(Java)에서 Model에 담은 데이터를 JavaScript로 전달
+           - 문자열은 자동으로 따옴표가 붙음
+           - null이면 JavaScript의 null로 변환
+
+           아래 코드의 의미:
+           - 서버에서 boardId를 전달받음
+           - 새 글 작성: boardId = null
+           - 수정 모드: boardId = 숫자 (예: 1, 2, 3...)
+        */
+        const boardId = [[${boardId}]];
+
+        // 에디터 인스턴스를 저장할 변수
+        // let을 사용한 이유: 나중에 에디터 객체를 할당할 예정
+        let editor;
+
+        // ----------------------------------------
+        // 2. Toast UI Editor 초기화
+        // ----------------------------------------
+
+        /*
+           new 키워드: 객체(인스턴스)를 생성
+           toastui.Editor: Toast UI Editor 클래스
+           - CDN으로 불러온 라이브러리가 전역 객체 toastui를 생성
+           - toastui.Editor는 에디터를 만드는 생성자 함수
+        */
+        editor = new toastui.Editor({
+            // el: 에디터가 렌더링될 DOM 요소
+            // document.querySelector(): CSS 선택자로 요소를 찾음
+            // '#editor': id가 "editor"인 요소 (<div id="editor">)
+            el: document.querySelector('#editor'),
+
+            // height: 에디터 높이 (CSS 단위 사용)
+            height: '400px',
+
+            // initialEditType: 초기 에디터 모드
+            // 'wysiwyg': 위지윅 모드 (보이는 대로 편집)
+            // 'markdown': 마크다운 모드 (문법으로 편집)
+            initialEditType: 'wysiwyg',
+
+            // previewStyle: 마크다운 모드에서 미리보기 스타일
+            // 'vertical': 좌우 분할
+            // 'tab': 탭으로 전환
+            previewStyle: 'vertical',
+
+            // placeholder: 아무 내용이 없을 때 표시되는 안내 문구
+            placeholder: '내용을 입력하세요...',
+
+            // toolbarItems: 에디터 상단 툴바에 표시할 버튼들
+            // 이중 배열: 각 내부 배열은 하나의 버튼 그룹 (구분선으로 나뉨)
+            toolbarItems: [
+                // 첫 번째 그룹: 제목, 텍스트 서식
+                ['heading', 'bold', 'italic', 'strike'],
+
+                // 두 번째 그룹: 구분선, 인용문
+                ['hr', 'quote'],
+
+                // 세 번째 그룹: 목록, 들여쓰기
+                ['ul', 'ol', 'task', 'indent', 'outdent'],
+
+                // 네 번째 그룹: 테이블, 이미지, 링크
+                ['table', 'image', 'link'],
+
+                // 다섯 번째 그룹: 코드
+                ['code', 'codeblock'],
+
+                // 여섯 번째 그룹: 스크롤 동기화 (마크다운 모드용)
+                ['scrollSync']
+            ]
+        });
+
+        // ----------------------------------------
+        // 3. 수정 모드: 기존 데이터 불러오기
+        // ----------------------------------------
+
+        /*
+           조건문 if: boardId가 존재하면 (null이 아니면) 실행
+           - JavaScript에서 null, undefined, 0, '', false는 falsy 값
+           - 그 외의 값들은 truthy 값
+           - if (boardId)는 boardId가 truthy일 때 실행
+        */
+        if (boardId) {
+            // 수정 모드: 서버에서 기존 게시글 데이터를 불러옴
+            loadBoardData(boardId);
+        }
+
+        /*
+           async 함수: 비동기 함수 선언
+           - 함수 내부에서 await 키워드 사용 가능
+           - Promise를 더 읽기 쉽게 처리
+
+           비동기(Asynchronous)란?
+           - 코드가 순차적으로 실행되지 않음
+           - 서버 응답을 기다리는 동안 다른 코드 실행 가능
+           - 웹에서 서버 통신은 대부분 비동기로 처리
+        */
+        async function loadBoardData(id) {
+            try {
+                /* ========================================
+                   Axios 라이브러리 사용법
+                   ========================================
+
+                   axios: Promise 기반 HTTP 클라이언트
+                   - 브라우저와 Node.js에서 모두 사용 가능
+                   - 자동 JSON 변환
+                   - 요청/응답 인터셉터 지원
+                   - 에러 처리가 편리함
+
+                   기본 문법:
+                   axios.메서드(URL, [데이터], [설정])
+
+                   HTTP 메서드별 사용법:
+                   - axios.get(url)        : 데이터 조회 (GET)
+                   - axios.post(url, data) : 데이터 생성 (POST)
+                   - axios.put(url, data)  : 데이터 수정 (PUT)
+                   - axios.delete(url)     : 데이터 삭제 (DELETE)
+
+                   반환값:
+                   - Promise 객체를 반환
+                   - await로 응답을 기다림
+                   - response.data에 서버가 보낸 데이터가 담김
+                */
+
+                // await: Promise가 완료될 때까지 기다림
+                // axios.get(): GET 요청을 보내고 응답을 받음
+                // `/api/boards/${id}`: 템플릿 리터럴 (백틱 ` 사용)
+                // - ${id}는 변수 값으로 치환됨
+                // - 예: id가 1이면 "/api/boards/1"
+                const response = await axios.get(`/api/boards/${id}`);
+
+                /* ========================================
+                   구조 분해 할당 (Destructuring Assignment)
+                   ========================================
+
+                   객체나 배열에서 값을 추출하여 변수에 할당하는 문법
+
+                   [객체 구조 분해]
+                   const person = { name: '홍길동', age: 20 };
+                   const { name, age } = person;
+                   // name = '홍길동', age = 20
+
+                   위 코드는 아래와 동일:
+                   const name = person.name;
+                   const age = person.age;
+
+                   [배열 구조 분해]
+                   const arr = [1, 2, 3];
+                   const [first, second] = arr;
+                   // first = 1, second = 2
+
+                   [중첩 구조 분해]
+                   const { data: { title, content } } = response;
+                   // response.data.title과 response.data.content를 추출
+
+                   아래 코드 설명:
+                   response 객체 안의 data 프로퍼티에서
+                   title과 content를 추출하여 각각 변수로 선언
+                */
+                const { data } = response;  // response.data를 data 변수에 할당
+                const { title, content } = data;  // data에서 title, content 추출
+
+                // 또는 한 번에 작성 가능:
+                // const { data: { title, content } } = response;
+
+                // DOM 요소 조작: 추출한 데이터를 폼에 채우기
+                // document.getElementById(): id로 요소를 찾음
+                // .value: input 요소의 값을 설정/조회
+                document.getElementById('title').value = title;
+
+                // editor.setHTML(): 에디터에 HTML 내용을 설정
+                // 서버에서 받은 content (sanitized HTML)를 에디터에 표시
+                editor.setHTML(content);
+
+            } catch (error) {
+                /* ========================================
+                   try-catch 에러 처리
+                   ========================================
+
+                   try {
+                       // 에러가 발생할 수 있는 코드
+                   } catch (error) {
+                       // 에러 발생 시 실행되는 코드
+                       // error 객체에 에러 정보가 담김
+                   }
+
+                   axios 에러 객체 구조:
+                   - error.response: 서버 응답 (4xx, 5xx 에러)
+                   - error.response.status: HTTP 상태 코드
+                   - error.response.data: 서버가 보낸 에러 메시지
+                   - error.request: 요청은 보냈지만 응답이 없는 경우
+                   - error.message: 에러 메시지 문자열
+                */
+                console.error('게시글 불러오기 실패:', error);
+                alert('게시글을 불러오는데 실패했습니다.');
+            }
+        }
+
+        // ----------------------------------------
+        // 4. 폼 제출 처리
+        // ----------------------------------------
+
+        /*
+           document.getElementById('boardForm'): id가 'boardForm'인 요소를 찾음
+           .addEventListener(): 이벤트 리스너 등록
+           - 첫 번째 인자: 이벤트 타입 ('submit', 'click', 'change' 등)
+           - 두 번째 인자: 이벤트 발생 시 실행할 함수 (콜백 함수)
+
+           async (e) => { ... }: 화살표 함수 (Arrow Function)
+           - function(e) { ... }의 축약형
+           - async: 비동기 함수임을 선언
+           - e: 이벤트 객체 (event의 약자)
+        */
+        document.getElementById('boardForm').addEventListener('submit', async (e) => {
+            /*
+               e.preventDefault(): 기본 동작 방지
+               - form의 기본 submit 동작은 페이지 새로고침
+               - 이를 막고 JavaScript로 직접 처리
+               - SPA(Single Page Application) 패턴에서 필수
+            */
+            e.preventDefault();
+
+            // 에러 메시지 영역 숨기기 (이전 에러 초기화)
+            const errorMessage = document.getElementById('errorMessage');
+            errorMessage.style.display = 'none';
+
+            // 제목 값 가져오기
+            // .value: input 요소의 현재 값
+            // .trim(): 앞뒤 공백 제거
+            const title = document.getElementById('title').value.trim();
+
+            // 에디터 내용 가져오기
+            // editor.getHTML(): HTML 형식으로 내용 반환 (서버에 전송할 데이터)
+            // editor.getMarkdown(): 마크다운 형식으로 내용 반환
+            const content = editor.getHTML();
+
+            // 유효성 검사용 텍스트 추출
+            // editor.getMarkdown(): 순수 텍스트에 가까운 형태로 추출
+            // - HTML 태그 없이 내용만 확인 가능
+            // - 빈 내용 검사에 적합
+            const textContent = editor.getMarkdown().trim();
+
+            // ----------------------------------------
+            // 클라이언트 측 유효성 검사
+            // ----------------------------------------
+
+            /*
+               논리 OR 연산자 (||): 하나라도 true면 true
+               논리 NOT 연산자 (!): true를 false로, false를 true로
+
+               !title: title이 빈 문자열이면 true (falsy → truthy)
+               !textContent: textContent가 빈 문자열이면 true
+
+               조건: 제목이 비어있거나 내용이 비어있으면 에러 표시
+            */
+            if (!title || !textContent) {
+                errorMessage.textContent = '제목과 내용을 입력하세요.';
+                errorMessage.style.display = 'block';
+                return;  // 함수 실행 중단 (서버로 요청 보내지 않음)
+            }
+
+            try {
+                /* ========================================
+                   Axios POST/PUT 요청
+                   ========================================
+
+                   POST: 새로운 리소스 생성
+                   axios.post(URL, 데이터객체)
+
+                   PUT: 기존 리소스 수정
+                   axios.put(URL, 데이터객체)
+
+                   데이터 객체는 자동으로 JSON으로 변환됨
+                   Content-Type: application/json 자동 설정
+
+                   객체 리터럴 단축 문법:
+                   { title: title, content: content }
+                   → { title, content }  // 키와 값이 같으면 생략 가능
+                */
+
+                // 삼항 연산자: 조건 ? 참일때값 : 거짓일때값
+                // boardId가 있으면 PUT (수정), 없으면 POST (생성)
+                const url = boardId ? `/api/boards/${boardId}` : '/api/boards';
+                const method = boardId ? 'put' : 'post';
+
+                /*
+                   axios[method]: 동적 메서드 호출
+                   - method가 'post'면 axios.post() 호출
+                   - method가 'put'면 axios.put() 호출
+
+                   객체의 대괄호 표기법:
+                   obj['key']는 obj.key와 동일
+                   - 변수로 키에 접근할 때 사용
+                   - 예: const key = 'name'; obj[key]
+                */
+                const response = await axios[method](url, {
+                    title,    // title: title의 단축형
+                    content   // content: content의 단축형
+                });
+
+                // 성공 시 게시글 상세 페이지로 이동
+                // window.location.href: 현재 페이지 URL을 변경 (페이지 이동)
+                // response.data.id: 서버가 반환한 게시글 ID
+                window.location.href = `/boards/${response.data.id}`;
+
+            } catch (error) {
+                /*
+                   옵셔널 체이닝 연산자 (?.)
+                   - 프로퍼티가 없으면 undefined 반환 (에러 발생 안 함)
+                   - error.response?.data: error.response가 있으면 .data 접근
+
+                   Nullish 병합 연산자 (??)
+                   - 왼쪽이 null 또는 undefined면 오른쪽 값 사용
+                   - || 와 비슷하지만 0, ''는 그대로 사용
+
+                   Object.values(): 객체의 모든 값을 배열로 반환
+                   - { a: 1, b: 2 } → [1, 2]
+
+                   .join(): 배열을 문자열로 합침
+                   - ['a', 'b'].join(', ') → 'a, b'
+                */
+                console.error('저장 실패:', error);
+
+                // 서버에서 반환한 에러 메시지 표시
+                const serverError = error.response?.data;
+                if (serverError && typeof serverError === 'object') {
+                    // 유효성 검사 에러: { title: '에러메시지', content: '에러메시지' }
+                    errorMessage.textContent = Object.values(serverError).join(', ');
+                } else {
+                    errorMessage.textContent = '저장에 실패했습니다. 다시 시도해주세요.';
+                }
+                errorMessage.style.display = 'block';
+            }
+        });
+    </script>
+</body>
+</html>
