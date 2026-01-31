@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>게시글 보기</title>
+
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- 커스텀 CSS -->
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body>
+    <!-- 네비게이션 -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" th:href="@{/boards}">📝 Toast Editor 튜토리얼</a>
+        </div>
+    </nav>
+
+    <!-- 메인 컨텐츠 -->
+    <main class="container mt-4">
+        <!-- 로딩 중 표시 -->
+        <div id="loading" class="loading-spinner">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+
+        <!-- 게시글 내용 (처음엔 숨김, 데이터 로드 후 표시) -->
+        <article id="boardContent" style="display: none;">
+            <!-- 게시글 제목 -->
+            <h2 id="boardTitle" class="page-title"></h2>
+
+            <!-- 메타 정보 (작성자, 날짜) -->
+            <div class="text-muted mb-4">
+                <span>작성자: <strong id="boardAuthor"></strong></span>
+                <span class="mx-2">|</span>
+                <span>작성일: <span id="boardCreatedAt"></span></span>
+                <span class="mx-2">|</span>
+                <span>수정일: <span id="boardUpdatedAt"></span></span>
+            </div>
+
+            <!-- 게시글 본문 -->
+            <!-- ★★★ 중요: 이 영역에 Sanitize된 HTML이 렌더링됨 ★★★ -->
+            <!-- 서버에서 HtmlSanitizer로 정화된 HTML만 들어오므로 안전함 -->
+            <div id="boardBody" class="board-content border rounded p-4 bg-light mb-4">
+                <!-- JavaScript로 innerHTML 설정 -->
+            </div>
+
+            <!-- 버튼 그룹 -->
+            <div class="btn-group-custom">
+                <a th:href="@{/boards}" class="btn btn-secondary">목록</a>
+                <a id="editBtn" href="#" class="btn btn-warning">수정</a>
+                <button id="deleteBtn" type="button" class="btn btn-danger">삭제</button>
+            </div>
+        </article>
+    </main>
+
+    <!-- Axios 라이브러리 -->
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+
+    <script th:inline="javascript">
+        /* ========================================
+           게시글 상세 보기 페이지 JavaScript
+           ========================================
+
+           이 파일에서 배우는 내용:
+           1. DOM 조작 (Document Object Model)
+           2. 날짜 포맷팅
+           3. 확인 대화상자 (confirm)
+           4. 페이지 이동과 새로고침
+        */
+
+        // ----------------------------------------
+        // 1. 서버에서 게시글 ID 받아오기
+        // ----------------------------------------
+
+        // Thymeleaf 인라인 표현식으로 서버에서 전달한 boardId를 받음
+        const boardId = [[${boardId}]];
+
+        // ----------------------------------------
+        // 2. 페이지 로드 시 게시글 데이터 불러오기
+        // ----------------------------------------
+
+        /*
+           DOM 요소 참조 저장
+
+           왜 변수에 저장하는가?
+           - document.getElementById()는 매번 DOM을 검색
+           - 변수에 저장하면 한 번만 검색하고 재사용 (성능 향상)
+           - 코드 가독성 향상
+        */
+        const loadingEl = document.getElementById('loading');
+        const contentEl = document.getElementById('boardContent');
+        const titleEl = document.getElementById('boardTitle');
+        const authorEl = document.getElementById('boardAuthor');
+        const createdAtEl = document.getElementById('boardCreatedAt');
+        const updatedAtEl = document.getElementById('boardUpdatedAt');
+        const bodyEl = document.getElementById('boardBody');
+        const editBtn = document.getElementById('editBtn');
+        const deleteBtn = document.getElementById('deleteBtn');
+
+        /*
+           즉시 실행 함수 (IIFE: Immediately Invoked Function Expression)
+
+           (async () => { ... })();
+
+           형태 분석:
+           1. (async () => { ... }): 화살표 함수를 괄호로 감싸 표현식으로 만듦
+           2. (): 그 함수를 즉시 호출
+
+           사용 이유:
+           - 최상위 레벨에서 await 사용하기 위해
+           - 변수 스코프를 격리하기 위해
+           - 페이지 로드 시 즉시 실행되어야 하는 비동기 코드에 적합
+        */
+        (async () => {
+            try {
+                // 게시글 데이터 요청
+                const response = await axios.get(`/api/boards/${boardId}`);
+                const board = response.data;
+
+                /*
+                   DOM 조작: 요소의 내용 변경
+
+                   .textContent: 텍스트만 설정 (HTML 태그 무시)
+                   - 안전함: <script> 등이 실행되지 않음
+                   - 예: el.textContent = '<b>굵게</b>' → 그대로 표시됨
+
+                   .innerHTML: HTML로 해석하여 설정
+                   - HTML 태그가 렌더링됨
+                   - XSS 위험이 있으므로 신뢰할 수 있는 데이터만 사용
+                   - 우리 프로젝트: 서버에서 Sanitize된 HTML이므로 안전
+                */
+                titleEl.textContent = board.title;
+                authorEl.textContent = board.author;
+
+                // 날짜 포맷팅
+                createdAtEl.textContent = formatDate(board.createdDttm);
+                updatedAtEl.textContent = formatDate(board.updatedDttm);
+
+                /*
+                   ★★★ 핵심: Sanitize된 HTML 렌더링 ★★★
+
+                   board.content는 서버의 HtmlSanitizer를 거친 안전한 HTML
+                   - <script> 태그 제거됨
+                   - onclick 등 이벤트 핸들러 제거됨
+                   - javascript: URL 제거됨
+
+                   따라서 innerHTML로 렌더링해도 XSS 공격 불가능
+                */
+                bodyEl.innerHTML = board.content;
+
+                // 수정 버튼의 링크 설정
+                editBtn.href = `/boards/${boardId}/edit`;
+
+                // 로딩 숨기고 컨텐츠 표시
+                loadingEl.style.display = 'none';
+                contentEl.style.display = 'block';
+
+            } catch (error) {
+                console.error('게시글 불러오기 실패:', error);
+                loadingEl.innerHTML = `
+                    <div class="alert alert-danger">
+                        게시글을 불러오는데 실패했습니다.<br>
+                        <a href="/boards">목록으로 돌아가기</a>
+                    </div>
+                `;
+            }
+        })();
+
+        // ----------------------------------------
+        // 3. 날짜 포맷팅 함수
+        // ----------------------------------------
+
+        /*
+           함수 선언 vs 함수 표현식
+
+           [함수 선언 (Function Declaration)]
+           function 함수명() { }
+           - 호이스팅됨: 선언 전에 호출 가능
+           - 코드 어디서든 호출 가능
+
+           [함수 표현식 (Function Expression)]
+           const 함수명 = function() { };
+           const 함수명 = () => { };
+           - 호이스팅 안 됨: 선언 후에만 호출 가능
+           - 변수에 할당되는 방식
+
+           아래는 함수 선언 방식 사용
+        */
+        function formatDate(dateString) {
+            // dateString이 없으면 빈 문자열 반환
+            if (!dateString) return '';
+
+            /*
+               Date 객체: JavaScript 내장 날짜 객체
+               new Date(문자열): 문자열을 파싱하여 Date 객체 생성
+               - ISO 8601 형식 지원: '2024-01-15T10:30:00'
+            */
+            const date = new Date(dateString);
+
+            /*
+               toLocaleString(): 로케일에 맞는 날짜 문자열 반환
+               - 'ko-KR': 한국어 형식
+               - 옵션 객체로 형식 지정 가능
+
+               padStart(): 문자열 앞에 특정 문자를 채워 길이 맞춤
+               - String(9).padStart(2, '0') → '09'
+               - 날짜/시간 형식 맞추기에 유용
+            */
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');  // getMonth()는 0부터 시작
+            const day = String(date.getDate()).padStart(2, '0');
+            const hours = String(date.getHours()).padStart(2, '0');
+            const minutes = String(date.getMinutes()).padStart(2, '0');
+
+            // 템플릿 리터럴로 문자열 조합
+            return `${year}-${month}-${day} ${hours}:${minutes}`;
+        }
+
+        // ----------------------------------------
+        // 4. 삭제 버튼 클릭 처리
+        // ----------------------------------------
+
+        /*
+           addEventListener 복습:
+           - 첫 번째 인자: 이벤트 타입 ('click')
+           - 두 번째 인자: 이벤트 발생 시 실행할 함수
+        */
+        deleteBtn.addEventListener('click', async () => {
+            /*
+               confirm(): 브라우저 내장 확인 대화상자
+               - 확인 클릭: true 반환
+               - 취소 클릭: false 반환
+               - 사용자 확인 후 중요 작업 수행할 때 사용
+            */
+            const confirmed = confirm('정말 삭제하시겠습니까?');
+
+            // 취소 클릭 시 함수 종료
+            if (!confirmed) return;
+
+            try {
+                /*
+                   axios.delete(): HTTP DELETE 요청
+                   - 리소스 삭제 요청
+                   - 요청 본문(body) 없음
+                   - 성공 시 보통 204 No Content 반환
+                */
+                await axios.delete(`/api/boards/${boardId}`);
+
+                // 삭제 성공 시 알림 후 목록으로 이동
+                alert('삭제되었습니다.');
+
+                /*
+                   window.location.href: 페이지 이동
+                   - 현재 URL을 변경하여 새 페이지로 이동
+                   - 히스토리에 기록됨 (뒤로가기 가능)
+
+                   다른 이동 방법:
+                   - window.location.replace(url): 히스토리 대체 (뒤로가기 불가)
+                   - window.location.reload(): 현재 페이지 새로고침
+                */
+                window.location.href = '/boards';
+
+            } catch (error) {
+                console.error('삭제 실패:', error);
+                alert('삭제에 실패했습니다. 다시 시도해주세요.');
+            }
+        });
+    </script>
+</body>
+</html>
