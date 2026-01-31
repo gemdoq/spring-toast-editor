@@ -1,0 +1,166 @@
+/* ========================================
+   Toast UI Editor + Bootstrap 통합 스타일
+   ======================================== */
+
+/* ----------------------------------------
+   1. Toast UI Editor - Bootstrap CSS 충돌 해결
+   ----------------------------------------
+   Bootstrap의 기본 스타일이 Toast UI Editor의
+   스타일과 충돌하는 부분을 수정합니다.
+
+   !important: 다른 스타일보다 우선 적용
+   (Bootstrap의 스타일을 덮어씌우기 위해 사용)
+*/
+
+/* 툴바 아이콘 크기 문제 해결 */
+/* Bootstrap이 버튼의 min-width를 설정해서 아이콘이 늘어나는 문제 */
+.toastui-editor-toolbar-icons {
+    min-width: auto !important;
+}
+
+/* 에디터 플레이스홀더 스타일 */
+/* Bootstrap의 배경색이 적용되어 플레이스홀더가 안 보이는 문제 */
+.placeholder.ProseMirror-widget {
+    background-color: transparent !important;
+    cursor: text !important;
+}
+
+/* 에디터 내부의 리스트 스타일 복원 */
+/* Bootstrap이 리스트 스타일을 제거해서 목록 표시가 안 되는 문제 */
+.toastui-editor-contents ul,
+.toastui-editor-contents ol {
+    padding-left: 1.5rem !important;
+    list-style-position: inside !important;
+}
+
+.toastui-editor-contents ul {
+    list-style-type: disc !important;
+}
+
+.toastui-editor-contents ol {
+    list-style-type: decimal !important;
+}
+
+/* ----------------------------------------
+   2. 게시글 내용 표시 영역 스타일
+   ----------------------------------------
+   Sanitize된 HTML이 표시되는 영역의 스타일
+*/
+
+/* 게시글 본문 컨테이너 */
+.board-content {
+    line-height: 1.8;
+    word-break: break-word;
+}
+
+/* 게시글 내 코드 블록 스타일 */
+.board-content pre {
+    background-color: #f4f4f4;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    padding: 1rem;
+    overflow-x: auto;
+}
+
+.board-content code {
+    background-color: #f4f4f4;
+    padding: 0.2rem 0.4rem;
+    border-radius: 3px;
+    font-family: 'Consolas', 'Monaco', monospace;
+}
+
+/* 코드 블록 내부의 code는 배경색 제거 (중복 방지) */
+.board-content pre code {
+    background-color: transparent;
+    padding: 0;
+}
+
+/* 게시글 내 테이블 스타일 */
+.board-content table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1rem 0;
+}
+
+.board-content th,
+.board-content td {
+    border: 1px solid #ddd;
+    padding: 0.5rem;
+    text-align: left;
+}
+
+.board-content th {
+    background-color: #f8f9fa;
+    font-weight: bold;
+}
+
+/* 게시글 내 인용구 스타일 */
+.board-content blockquote {
+    border-left: 4px solid #007bff;
+    padding-left: 1rem;
+    margin: 1rem 0;
+    color: #6c757d;
+    font-style: italic;
+}
+
+/* 게시글 내 이미지 스타일 */
+.board-content img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 4px;
+}
+
+/* 게시글 내 체크리스트 스타일 */
+.board-content input[type="checkbox"] {
+    margin-right: 0.5rem;
+}
+
+/* ----------------------------------------
+   3. 에디터 컨테이너 스타일
+   ----------------------------------------
+*/
+
+/* 에디터를 감싸는 컨테이너 */
+.editor-container {
+    border: 1px solid #ced4da;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+/* 에디터 내부 여백 조정 */
+.toastui-editor-defaultUI {
+    border: none !important;
+}
+
+/* ----------------------------------------
+   4. 페이지 공통 스타일
+   ----------------------------------------
+*/
+
+/* 페이지 제목 */
+.page-title {
+    margin-bottom: 1.5rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid #007bff;
+}
+
+/* 버튼 그룹 */
+.btn-group-custom {
+    display: flex;
+    gap: 0.5rem;
+}
+
+/* 로딩 스피너 */
+.loading-spinner {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 200px;
+}
+
+/* 에러 메시지 */
+.error-message {
+    color: #dc3545;
+    font-size: 0.875rem;
+    margin-top: 0.5rem;
+}
